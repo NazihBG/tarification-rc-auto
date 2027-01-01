@@ -94,11 +94,73 @@ L'excédent au-delà du plafond est mutualisé par une majoration commune. Quand
 
 ![Structure du coût des sinistres](images/S01_cout_sinistres.png)
 
-## 7. Un tarif explicable au client
+## 7. Explicabilité : comprendre et justifier chaque prime
 
-Chaque prime se lit comme un prix de référence multiplié par un facteur par caractéristique. Cette lecture a été recoupée avec les **valeurs de Shapley** (écart maximal de 0,001).
+### Pourquoi le modèle est explicable
+
+- **Structure multiplicative.** Les modèles à lien logarithmique transforment la prime en un prix de référence multiplié par un facteur par caractéristique :
+
+```math
+\text{Prime pure} = \text{Prix de référence} \times \prod_{j} F_j
+```
+
+- **Un facteur par variable.** Chaque effet se lit séparément. Des interactions pénalisées ont été testées : elles n'apportaient aucun gain, elles ne sont donc pas ajoutées.
+- **Des effets visibles.** Les variables continues sont représentées par des courbes avec leur marge d'incertitude.
+- **Pas de boîte noire.** Le boosting sert de point de comparaison, pas de tarif.
+
+### Comment lire un facteur
+
+| Facteur | Interprétation |
+|:---:|---|
+| × 1,00 | Aucun écart avec la référence |
+| × 1,58 | La caractéristique augmente le montant de 58 % |
+| × 0,92 | La caractéristique le diminue de 8 % |
+
+Trois règles de lecture :
+
+1. Les facteurs **se multiplient**, ils ne s'additionnent pas.
+2. Un effet se lit **à autres caractéristiques égales**. Il décrit une association, pas une cause.
+3. Si l'intervalle de confiance contient 1, l'effet n'est **pas clairement établi**.
+
+### Exemple : deux contrats, un même point de départ
 
 ![Prévu, observé et décomposition de deux contrats](images/T01_tarif.png)
+
+*À gauche, la charge prévue est comparée à la charge observée par décile. Au centre et à droite, deux primes sont décomposées facteur par facteur.*
+
+**Contrat à faible risque : de 186 € à 132 €**
+
+```math
+186 \times 0{,}92 \times 1{,}06 \times 0{,}94 \times 0{,}96 \times 0{,}94 \times 0{,}91 \times 1{,}01 \times 0{,}93 \approx 132
+```
+
+Le carburant essence (× 0,91), l'âge de 39 ans (× 0,92) et l'absence de sinistre l'année précédente (× 0,93) font baisser la prime. L'ancienneté de 20 ans (× 1,06) la relève légèrement.
+
+**Contrat à risque élevé : de 186 € à 255 €**
+
+Le paiement trimestriel (× 1,58) explique l'essentiel de la hausse. La zone rurale (× 0,92) et l'absence de sinistre (× 0,93) la compensent en partie.
+
+### La vérification par les valeurs de Shapley
+
+Quand on décompose un prix pas à pas, le résultat peut dépendre de l'ordre des variables. La valeur de Shapley répartit l'écart en moyennant la contribution de chaque variable sur les ordres possibles :
+
+```math
+\phi_j = \sum_{S \subseteq V \setminus \{j\}} \frac{|S|!\,(|V|-|S|-1)!}{|V|!} \left[ v(S \cup \{j\}) - v(S) \right]
+```
+
+L'écart maximal avec la décomposition présentée est de **0,001** : l'explication ne dépend pas de l'ordre choisi.
+
+### Du modèle au tarif proposé
+
+La décomposition ci-dessus explique la **prime pure du modèle**. Le tarif proposé reste lisible : il part du tarif actuel et le corrige dans le sens du modèle, avec un poids de 40 %. Par exemple, si le modèle est 20 % au-dessus du tarif actuel, la correction avant rééquilibrage et plafonnement est :
+
+```math
+1{,}20^{\,0{,}4} \approx 1{,}076 \quad \text{soit environ } +7{,}6\,\%
+```
+
+### Ce qu'on répond à un client
+
+> « Votre prime dépend de caractéristiques identifiées. Voici celles qui la font monter, celles qui la font baisser, et de combien. »
 
 ## 8. Résultats sur 2024
 
