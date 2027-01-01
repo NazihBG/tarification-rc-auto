@@ -22,11 +22,15 @@ La question traitée : **peut-on mieux répartir la prime entre les assurés, de
 
 **Mutualisation.** Par la loi des grands nombres, le coût moyen d'un grand nombre de risques se rapproche de son espérance :
 
-$$\frac{1}{n}\sum_{i=1}^{n} S_i \xrightarrow[n \to \infty]{} \mathbb{E}[S]$$
+```math
+\frac{1}{n}\sum_{i=1}^{n} S_i \xrightarrow[n \to \infty]{} \mathbb{E}[S]
+```
 
 **Prime pure.** La charge $S = \sum_{k=1}^{N} X_k$ dépend du nombre de sinistres $N$ et de leur coût $X_k$. Sous indépendance :
 
-$$\mathbb{E}[S] = \mathbb{E}[N] \times \mathbb{E}[X]$$
+```math
+\mathbb{E}[S] = \mathbb{E}[N] \times \mathbb{E}[X]
+```
 
 **Rapport sinistres sur primes.** $S/P$ mesure la part de la prime consommée par les sinistres. Un écart de $S/P$ entre segments signale un tarif mal réparti.
 
@@ -57,11 +61,15 @@ H --> I[Audit]
 
 Un **GLM de Poisson** avec effets non linéaires (splines) et l'exposition $e_i$ en offset :
 
-$$N_i \sim \mathcal{P}(\lambda_i e_i), \qquad \ln \mathbb{E}[N_i] = \ln e_i + \beta_0 + \sum_j f_j(x_{ij})$$
+```math
+N_i \sim \mathcal{P}(\lambda_i e_i), \qquad \ln \mathbb{E}[N_i] = \ln e_i + \beta_0 + \sum_j f_j(x_{ij})
+```
 
 La qualité est mesurée par la déviance de Poisson (plus elle est basse, mieux c'est) :
 
-$$D = 2\sum_i \left[ y_i \ln\frac{y_i}{\hat{\mu}_i} - (y_i - \hat{\mu}_i) \right]$$
+```math
+D = 2\sum_i \left[ y_i \ln\frac{y_i}{\hat{\mu}_i} - (y_i - \hat{\mu}_i) \right]
+```
 
 En validation croisée groupée par assuré, ce GLM fait **mieux qu'un modèle de boosting**, tout en restant lisible facteur par facteur.
 
@@ -71,7 +79,9 @@ En validation croisée groupée par assuré, ce GLM fait **mieux qu'un modèle d
 
 Les sinistres matériels et corporels n'obéissent pas à la même logique. Le coût est donc décomposé :
 
-$$\mathbb{E}[X] = p_{\text{corp}} \times \mathbb{E}\left[\min(X_{\text{corp}}, c)\right] + \mathbb{E}\left[X_{\text{mat}}\right], \qquad c = 100\,000 \text{ euros}$$
+```math
+\mathbb{E}[X] = p_{\text{corp}} \times \mathbb{E}\left[\min(X_{\text{corp}}, c)\right] + \mathbb{E}\left[X_{\text{mat}}\right], \qquad c = 100\,000 \text{ euros}
+```
 
 Les montants au-delà du plafond sont mutualisés par une majoration commune.
 
@@ -87,7 +97,9 @@ Le prix d'un contrat se lit comme un prix de référence multiplié par un facte
 
 Le tarif proposé corrige le tarif actuel avec le modèle, en moyenne géométrique :
 
-$$P_{\text{proposé}} \propto P_{\text{actuel}}^{\,0,6} \times P_{\text{modèle}}^{\,0,4}$$
+```math
+P_{\text{proposé}} \propto P_{\text{actuel}}^{\,0{,}6} \times P_{\text{modèle}}^{\,0{,}4}
+```
 
 | Tarif | Gini de la charge |
 |---|:---:|
@@ -110,7 +122,9 @@ La variation de prime est limitée à **±10 % par an**, et l'effet des départs
 
 Dans l'esprit du critère de **Solvabilité II** (article 101 : valeur en risque à 99,5 % sur un an), le capital est estimé par :
 
-$$\text{Capital} = \mathrm{VaR}_{99,5\,\%}(S) - \mathbb{E}[S]$$
+```math
+\text{Capital} = \mathrm{VaR}_{99{,}5\,\%}(S) - \mathbb{E}[S]
+```
 
 - Gros sinistres corporels ajustés par une **loi de Pareto généralisée** (théorie des valeurs extrêmes).
 - Perte annuelle simulée par Monte-Carlo, recoupée par transformée de Fourier rapide (écart de 0,47 %).
