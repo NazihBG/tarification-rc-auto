@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/cover.svg" width="100%" alt="Tarification auto : Gini de 0,126 à 0,149" /></p>
+
 # Refonte d'un tarif de responsabilité civile automobile
 
 **Mieux répartir la prime entre les assurés, de façon explicable, à partir d'un portefeuille réel de 354 000 contrats.**
@@ -248,3 +250,7 @@ Les primes couvrent une année moyenne. Le capital sert à absorber une mauvaise
 Exécuter le notebook sur Kaggle, cellules dans l'ordre (environ 20 minutes).
 
 **Données** : portefeuille automobile espagnol 2022-2024, [Mendeley Data, DOI 10.17632/sw4jmdb2sm.1](https://doi.org/10.17632/sw4jmdb2sm.1), licence CC BY 4.0.
+
+---
+
+<p align="center"><a href="https://github.com/NazihBG">← Tous mes projets</a></p>
