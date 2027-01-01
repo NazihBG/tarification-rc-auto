@@ -1,144 +1,171 @@
 # Refonte d'un tarif de responsabilité civile automobile
 
-**Tarification actuarielle, validation temporelle et capital, sur un portefeuille réel de 354 000 contrats.**
+**De la donnée brute à la décision : tarification, impact client, capital et gouvernance sur un portefeuille réel de 354 000 contrats.**
 
-Nazih Bouguerba, élève-ingénieur à l'ENSTA Paris · [LinkedIn](https://linkedin.com/in/nazih-bouguerba)
-
-📓 [**Voir le notebook**](notebooks/tarification_rc_auto.ipynb)
-
-| Portefeuille | Apprentissage | Test | Gain sur le tarif actuel |
-|:---:|:---:|:---:|:---:|
-| 354 068 contrats RC | 2022-2023 | 2024, ouvert une seule fois | Gini 0,126 → **0,149** |
+Nazih Bouguerba, élève-ingénieur à l'ENSTA Paris · [LinkedIn](https://linkedin.com/in/nazih-bouguerba) · [Notebook](notebooks/tarification_rc_auto.ipynb)
 
 ---
 
-## 1. L'intérêt du projet
+## Synthèse
 
-Un assureur fixe son prix **avant** de connaître le coût du contrat. Un tarif mal ajusté surtaxe les bons risques, qui partent, et sous-tarifie les mauvais, qui restent : c'est l'**antisélection**.
+| Question métier | Réponse apportée |
+|---|---|
+| Le tarif actuel peut-il être mieux réparti ? | Oui : Gini de la charge sur 2024 de 0,126 à **0,149** |
+| Le gain est-il robuste ? | **Confirmé en déviance** sur une année jamais vue : de +0,84 % à +1,72 % (IC 95 %) |
+| Faut-il remplacer le tarif ? | Non : le **corriger**, car il contient une information que le modèle seul ne retrouve pas |
+| Comment le déployer ? | Variation plafonnée à ±10 % par an |
+| Quel risque porter ? | Capital estimé à **10,2 M€**, ramené à 4,1 M€ avec réassurance dès 100 000 € (avant coût de la cession) |
 
-La question traitée : **peut-on mieux répartir la prime entre les assurés, de façon explicable et applicable sans choc pour le portefeuille ?**
+## 1. Enjeu métier
 
-## 2. Les principes
+Un assureur fixe son prix avant de connaître le coût du contrat. Si la prime ne suit pas le risque, les bons conducteurs sont surtaxés et partent, les mauvais sont sous-tarifés et restent : c'est l'**antisélection**. L'objectif est de mieux répartir la prime, de façon **explicable**, **vérifiable** et **sans choc** pour le portefeuille.
 
-**Mutualisation.** Par la loi des grands nombres, le coût moyen d'un grand nombre de risques se rapproche de son espérance :
+## 2. Cadre actuariel
 
-```math
-\frac{1}{n}\sum_{i=1}^{n} S_i \xrightarrow[n \to \infty]{} \mathbb{E}[S]
-```
-
-**Prime pure.** La charge $S = \sum_{k=1}^{N} X_k$ dépend du nombre de sinistres $N$ et de leur coût $X_k$. Sous indépendance :
+La charge d'un contrat, $S = \sum_{k=1}^{N} X_k$, dépend du nombre de sinistres et de leur coût. Sous indépendance, la prime pure se décompose en :
 
 ```math
 \mathbb{E}[S] = \mathbb{E}[N] \times \mathbb{E}[X]
 ```
 
-**Rapport sinistres sur primes.** $S/P$ mesure la part de la prime consommée par les sinistres. Un écart de $S/P$ entre segments signale un tarif mal réparti.
+La prime commerciale y ajoute frais, marge et coût du capital. Le suivi se fait par le rapport sinistres sur primes (S/P).
 
-## 3. La démarche
+## 3. Démarche
 
 ```mermaid
 flowchart LR
-A[Contrôle des données] --> B[Prétraitement]
-B --> C[Fréquence]
-C --> D[Coût]
-D --> E[Tarif]
-E --> F[Impact client]
-F --> G[Capital]
-G --> H[Test 2024]
-H --> I[Audit]
+A[Qualité des données] --> B[Prétraitement]
+B --> C[Fréquence et coût]
+C --> D[Tarif]
+D --> E[Impact client]
+E --> F[Capital]
+F --> G[Test 2024]
+G --> H[Audit]
 ```
 
-## 4. Des données contrôlées avant d'être modélisées
+**Protocole de validation**
 
-- Contrôles bloquants et alertes tracés ligne par ligne, avec l'action retenue pour chacun.
-- **Découverte d'audit** : la colonne `vehicle_age` mesure en réalité l'ancienneté du permis (identité vérifiée sur 99,9 % des lignes).
-- Prétraitement appris sur 2022-2023 uniquement, puis réappliqué à 2024 sans lecture des résultats.
-- Imputation choisie par comparaison hors échantillon : l'erreur sur la valeur du véhicule passe de 26,8 % à 8,0 %.
+- Apprentissage sur 2022-2023, **test sur 2024 ouvert une seule fois**.
+- Choix figés avec une empreinte numérique avant la lecture des résultats.
+- Validation croisée groupée par assuré : un client n'est jamais à la fois dans l'apprentissage et dans l'évaluation.
+- Gains jugés avec des intervalles de confiance bootstrap par assuré.
+
+## 4. Qualité des données
+
+- Contrôles bloquants et alertes, chacun avec son action et sa trace.
+- **Découverte d'audit** : la colonne `vehicle_age` mesure en réalité l'ancienneté du permis (identité vérifiée sur 99,9 % des lignes). L'interpréter au pied de la lettre aurait faussé l'analyse.
+- Prétraitement appris sur 2022-2023 uniquement, appliqué à 2024 sans lecture de ses résultats.
+- Imputation choisie sur preuve : erreur sur la valeur du véhicule réduite de 26,8 % à 8,0 %.
 
 ![Comparaison des méthodes d'imputation](images/P06_imputation.png)
 
 ## 5. Fréquence des sinistres
 
-Un **GLM de Poisson** avec effets non linéaires (splines) et l'exposition $e_i$ en offset :
+GLM de Poisson à effets non linéaires (splines), avec l'exposition $e_i$ en offset :
 
 ```math
-N_i \sim \mathcal{P}(\lambda_i e_i), \qquad \ln \mathbb{E}[N_i] = \ln e_i + \beta_0 + \sum_j f_j(x_{ij})
+\ln \mathbb{E}[N_i] = \ln e_i + \beta_0 + \sum_j f_j(x_{ij})
 ```
 
-La qualité est mesurée par la déviance de Poisson (plus elle est basse, mieux c'est) :
+En validation croisée, il obtient une **déviance inférieure à celle d'un modèle de boosting**, en restant lisible facteur par facteur.
 
-```math
-D = 2\sum_i \left[ y_i \ln\frac{y_i}{\hat{\mu}_i} - (y_i - \hat{\mu}_i) \right]
-```
+| Profil | Fréquence relative |
+|---|:---:|
+| 2 sinistres ou plus l'année précédente | × 2,01 |
+| Paiement trimestriel | × 1,58 |
+| Score bonus défavorable | × 1,41 |
+| Formule responsabilité civile seule | × 0,72 |
 
-En validation croisée groupée par assuré, ce GLM fait **mieux qu'un modèle de boosting**, tout en restant lisible facteur par facteur.
+*Chaque effet est mesuré à caractéristiques égales par rapport à la modalité de référence. C'est une association, pas un lien de cause à effet.*
 
-![Effets appris des variables continues](images/M03_effets_continus.png)
+![Relativités du modèle et intervalles de confiance](images/M04_relativites.png)
 
-## 6. Coût d'un sinistre
+![Effets des variables continues](images/M03_effets_continus.png)
 
-Les sinistres matériels et corporels n'obéissent pas à la même logique. Le coût est donc décomposé :
+## 6. Coût des sinistres
+
+Les sinistres corporels représentent **13 % des sinistres mais la moitié de la charge**. Le coût est donc décomposé :
 
 ```math
 \mathbb{E}[X] = p_{\text{corp}} \times \mathbb{E}\left[\min(X_{\text{corp}}, c)\right] + \mathbb{E}\left[X_{\text{mat}}\right], \qquad c = 100\,000 \text{ euros}
 ```
 
-Les montants au-delà du plafond sont mutualisés par une majoration commune.
+L'excédent au-delà du plafond est mutualisé par une majoration commune. Quand aucune variable n'explique de façon fiable un montant, une moyenne commune est retenue plutôt qu'un effet fragile.
 
 ![Structure du coût des sinistres](images/S01_cout_sinistres.png)
 
-## 7. Un tarif explicable
+## 7. Un tarif explicable au client
 
-Le prix d'un contrat se lit comme un prix de référence multiplié par un facteur par caractéristique. La décomposition est vérifiée par les **valeurs de Shapley**.
+Chaque prime se lit comme un prix de référence multiplié par un facteur par caractéristique. Cette lecture a été recoupée avec les **valeurs de Shapley** (écart maximal de 0,001).
 
 ![Prévu, observé et décomposition de deux contrats](images/T01_tarif.png)
 
 ## 8. Résultats sur 2024
 
-Le tarif proposé corrige le tarif actuel avec le modèle, en moyenne géométrique :
+Le tarif proposé combine le tarif actuel et le modèle par moyenne géométrique, puis rééquilibre le niveau global :
 
 ```math
 P_{\text{proposé}} \propto P_{\text{actuel}}^{\,0{,}6} \times P_{\text{modèle}}^{\,0{,}4}
 ```
 
-| Tarif | Gini de la charge |
-|---|:---:|
-| Tarif actuel | 0,126 |
-| Modèle seul | 0,112 |
-| **Tarif actuel corrigé** | **0,149** |
-| Modèle enrichi (avec la prime actuelle) | 0,151 |
-
-Le gain du tarif corrigé sur le tarif actuel est **confirmé en déviance** : entre +0,84 % et +1,72 % (intervalle bootstrap à 95 % par assuré). Les choix ont été figés, avec une empreinte numérique, avant la lecture des résultats 2024.
+| Tarif | Gini de la charge | Lecture |
+|---|:---:|---|
+| Tarif actuel | 0,126 | Référence |
+| Modèle seul | 0,112 | Ne suffit pas à remplacer l'existant |
+| **Tarif actuel corrigé** | **0,149** | **Proposition retenue** |
+| Modèle enrichi de la prime actuelle | 0,151 | Écart non significatif avec la proposition |
 
 ![Test final 2024](images/F01_test_final.png)
 
-## 9. Appliquer sans brutaliser le portefeuille
+## 9. Impact client et déploiement
 
-La variation de prime est limitée à **±10 % par an**, et l'effet des départs de clients est simulé selon plusieurs sensibilités au prix.
+- À la cible, 41 % des contrats augmenteraient de plus de 10 % et 18 % baisseraient d'autant : un **lissage est indispensable**.
+- Avec un plafond de ±10 % par an, 90 % des contrats sont à moins de 2 % de leur cible en trois ans.
+- Les départs de clients sont simulés selon plusieurs sensibilités au prix.
 
 ![Impact sur le portefeuille](images/I01_impact.png)
 
 ## 10. Capital et réassurance
 
-Dans l'esprit du critère de **Solvabilité II** (article 101 : valeur en risque à 99,5 % sur un an), le capital est estimé par :
+Dans l'esprit de **Solvabilité II** (article 101 : valeur en risque à 99,5 % sur un an) :
 
 ```math
 \text{Capital} = \mathrm{VaR}_{99{,}5\,\%}(S) - \mathbb{E}[S]
 ```
 
-- Gros sinistres corporels ajustés par une **loi de Pareto généralisée** (théorie des valeurs extrêmes).
-- Perte annuelle simulée par Monte-Carlo, recoupée par transformée de Fourier rapide (écart de 0,47 %).
-- Capital estimé à **10,2 millions d'euros**, ramené à 4,1 millions avec une réassurance au-delà de 100 000 euros par sinistre (avant coût de la cession).
+Gros sinistres corporels modélisés par une **loi de Pareto généralisée**, perte annuelle simulée par Monte-Carlo et recoupée par transformée de Fourier rapide. Il s'agit d'un capital économique estimé sur ce risque, distinct du SCR réglementaire.
+
+| Hypothèse | Capital |
+|---|:---:|
+| Central | 10,2 M€ |
+| Fréquence +10 % | 10,5 M€ |
+| Coûts +10 % | 11,1 M€ |
+| Queue de distribution plus lourde | 12,9 M€ |
+
+| Réassurance par sinistre au-delà de | Capital | Prime pure cédée |
+|---|:---:|:---:|
+| 1 000 000 € | 5,3 M€ | 0,6 M€ |
+| 300 000 € | 4,5 M€ | 1,1 M€ |
+| 100 000 € | 4,1 M€ | 1,8 M€ |
 
 ![Queue de distribution, perte simulée et capital](images/K01_capital.png)
 
-## 11. Gouvernance
+## 11. Gouvernance et conformité
 
-Chaque variable est documentée : justification métier, disponibilité au moment de tarifer, risque de discrimination indirecte et décision. Le modèle est audité par segment et dans le temps.
+- Chaque variable est documentée : justification métier, disponibilité à la tarification, risque de discrimination indirecte, décision.
+- Aucune variable de sexe, conformément à l'arrêt Test-Achats (CJUE, 2011).
+- Audit par segment : 29 segments sur 32 sont cohérents avec les observations au seuil de 95 %.
+
+## 12. Recommandations avant mise en production
+
+1. Confirmer auprès de l'assureur la date de calcul du score bonus, pour exclure toute fuite d'information.
+2. Recaler le niveau de prime chaque année : en 2024, la charge observée dépasse de 10 % celle prévue par le modèle, surtout par le coût moyen.
+3. Suivre chaque trimestre le S/P par segment et la stabilité des facteurs.
+4. Arbitrer la réassurance en comparant le capital libéré au coût réel de la cession.
 
 ## Compétences mobilisées
 
-`Actuariat non-vie` · `GLM` · `Machine learning` · `Validation statistique` · `Théorie des valeurs extrêmes` · `Simulation` · `Explicabilité` · `Gouvernance des modèles` · `Python`
+`Actuariat non-vie` · `GLM` · `Machine learning` · `Validation statistique` · `Valeurs extrêmes` · `Simulation` · `Explicabilité` · `Gouvernance des modèles` · `Python`
 
 ## Reproduire
 
