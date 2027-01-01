@@ -1,233 +1,160 @@
 # Refonte d'un tarif de responsabilité civile automobile
 
-**De la donnée brute à la décision : tarification, impact client, capital et gouvernance sur un portefeuille réel de 354 000 contrats.**
+**Mieux répartir la prime entre les assurés, de façon explicable, à partir d'un portefeuille réel de 354 000 contrats.**
 
 Nazih Bouguerba, élève-ingénieur à l'ENSTA Paris · [LinkedIn](https://linkedin.com/in/nazih-bouguerba) · [Notebook](notebooks/tarification_rc_auto.ipynb)
 
----
-
 ## Synthèse
 
-| Question métier | Réponse apportée |
+| Question | Réponse |
 |---|---|
-| Le tarif actuel peut-il être mieux réparti ? | Oui : Gini de la charge sur 2024 de 0,126 à **0,149** |
-| Le gain est-il robuste ? | **Confirmé en déviance** sur une année jamais vue : de +0,84 % à +1,72 % (IC 95 %) |
-| Faut-il remplacer le tarif ? | Non : le **corriger**, car il contient une information que le modèle seul ne retrouve pas |
-| Comment le déployer ? | Variation plafonnée à ±10 % par an |
-| Quel risque porter ? | Capital estimé à **10,2 M€**, ramené à 4,1 M€ avec réassurance dès 100 000 € (avant coût de la cession) |
+| Peut-on mieux répartir la prime ? | Oui : le Gini passe de 0,126 à **0,149** sur l'année 2024 |
+| Faut-il remplacer le tarif actuel ? | Non, il vaut mieux le **corriger** |
+| Comment l'appliquer ? | Avec une variation limitée à ±10 % par an |
+| Chaque prix s'explique-t-il ? | Oui, par un facteur pour chaque caractéristique |
 
-## 1. Enjeu métier
+## 1. Le problème
 
-Un assureur fixe son prix avant de connaître le coût du contrat. Si la prime ne suit pas le risque, les bons conducteurs sont surtaxés et partent, les mauvais sont sous-tarifés et restent : c'est l'**antisélection**. L'objectif est de mieux répartir la prime, de façon **explicable**, **vérifiable** et **sans choc** pour le portefeuille.
+Un assureur fixe son prix avant de connaître les sinistres. Si le prix ne suit pas le risque, les bons conducteurs paient trop et partent, et les mauvais paient trop peu et restent. C'est l'**antisélection**.
 
-## 2. Cadre actuariel
+## 2. Le principe
 
-La charge d'un contrat, $S = \sum_{k=1}^{N} X_k$, dépend du nombre de sinistres et de leur coût. Sous indépendance, la prime pure se décompose en :
-
-```math
-\mathbb{E}[S] = \mathbb{E}[N] \times \mathbb{E}[X]
-```
-
-La prime commerciale y ajoute frais, marge et coût du capital. Le suivi se fait par le rapport sinistres sur primes (S/P).
-
-## 3. Démarche
-
-```mermaid
-flowchart LR
-A[Qualité des données] --> B[Prétraitement]
-B --> C[Fréquence et coût]
-C --> D[Tarif]
-D --> E[Impact client]
-E --> F[Capital]
-F --> G[Test 2024]
-G --> H[Audit]
-```
-
-**Protocole de validation**
-
-- Apprentissage sur 2022-2023, **test sur 2024 ouvert une seule fois**.
-- Choix figés avec une empreinte numérique avant la lecture des résultats.
-- Validation croisée groupée par assuré : un client n'est jamais à la fois dans l'apprentissage et dans l'évaluation.
-- Gains jugés avec des intervalles de confiance bootstrap par assuré.
-
-## 4. Qualité des données
-
-- Contrôles bloquants et alertes, chacun avec son action et sa trace.
-- **Découverte d'audit** : la colonne `vehicle_age` mesure en réalité l'ancienneté du permis (identité vérifiée sur 99,9 % des lignes). L'interpréter au pied de la lettre aurait faussé l'analyse.
-- Prétraitement appris sur 2022-2023 uniquement, appliqué à 2024 sans lecture de ses résultats.
-- Imputation choisie sur preuve : erreur sur la valeur du véhicule réduite de 26,8 % à 8,0 %.
-
-![Comparaison des méthodes d'imputation](images/P06_imputation.png)
-
-## 5. Fréquence des sinistres
-
-GLM de Poisson à effets non linéaires (splines), avec l'exposition $e_i$ en offset :
+La prime pure est le coût attendu d'un contrat. Elle se décompose en deux questions simples :
 
 ```math
-\ln \mathbb{E}[N_i] = \ln e_i + \beta_0 + \sum_j f_j(x_{ij})
+\text{Prime pure} = \text{Fréquence des sinistres} \times \text{Coût moyen d'un sinistre}
 ```
 
-En validation croisée, il obtient une **déviance inférieure à celle d'un modèle de boosting**, en restant lisible facteur par facteur.
+Les séparer permet de comprendre **pourquoi** un profil coûte plus cher : il a plus d'accidents, ou des accidents plus coûteux.
 
-| Profil | Fréquence relative |
-|---|:---:|
-| 2 sinistres ou plus l'année précédente | × 2,01 |
-| Paiement trimestriel | × 1,58 |
-| Score bonus défavorable | × 1,41 |
-| Formule responsabilité civile seule | × 0,72 |
+## 3. Les choix et leurs raisons
 
-*Chaque effet est mesuré à caractéristiques égales par rapport à la modalité de référence. C'est une association, pas un lien de cause à effet.*
+| Choix | Raison |
+|---|---|
+| Apprendre sur 2022-2023, tester sur 2024 | C'est la situation réelle : on tarife l'année suivante |
+| Ouvrir 2024 une seule fois | Éviter d'ajuster le modèle sur le test |
+| Garder un même assuré du même côté en validation | Ne pas évaluer le modèle sur un client déjà vu |
+| Modèle linéaire généralisé (GLM) | Standard de la tarification, lisible facteur par facteur |
+| Comparer avec un modèle de boosting | Vérifier qu'un modèle plus complexe n'apporte pas mieux |
+| Fréquence et coût séparés | Plus précis qu'une prédiction directe de la charge |
+
+## 4. La donnée
+
+- Des contrôles de qualité sont appliqués avant toute modélisation.
+- La colonne `vehicle_age` mesure en réalité l'**ancienneté du permis** : dans 99,9 % des lignes, elle correspond à l'âge du conducteur moins son âge à l'obtention du permis.
+- Les règles de préparation sont apprises sur 2022-2023, puis appliquées à 2024.
+
+## 5. La fréquence des sinistres
+
+Un GLM de Poisson, adapté au comptage d'événements, tient compte de la durée d'exposition de chaque contrat.
 
 ![Relativités du modèle et intervalles de confiance](images/M04_relativites.png)
 
+**Lecture du graphe.** Chaque point est un facteur multiplicatif par rapport à une catégorie de référence. La barre est son intervalle de confiance : si elle touche la ligne rouge (× 1), l'effet n'est pas établi.
+
+Par exemple, deux sinistres ou plus l'année précédente donnent × 2,01 et un seul × 1,34, par rapport à un assuré sans historique connu.
+
 ![Effets des variables continues](images/M03_effets_continus.png)
 
-## 6. Coût des sinistres
+**Lecture des courbes.** Au-dessus de 1, la fréquence augmente. La zone grisée est l'incertitude. L'effet de l'ancienneté du permis est net : la fréquence baisse avec l'expérience. Celui de l'âge est beaucoup plus incertain.
 
-Les sinistres corporels représentent **13 % des sinistres mais la moitié de la charge**. Le coût est donc décomposé :
+## 6. Le coût des sinistres
 
-```math
-\mathbb{E}[X] = p_{\text{corp}} \times \mathbb{E}\left[\min(X_{\text{corp}}, c)\right] + \mathbb{E}\left[X_{\text{mat}}\right], \qquad c = 100\,000 \text{ euros}
-```
+Les sinistres corporels sont rares (13 % des sinistres) mais pèsent **la moitié du coût**. Ils sont donc traités à part des dégâts matériels, avec un plafond de 100 000 € pour qu'un seul accident exceptionnel ne déforme pas le tarif d'un profil. L'excédent est réparti sur tous.
 
-L'excédent au-delà du plafond est mutualisé par une majoration commune. Quand aucune variable n'explique de façon fiable un montant, une moyenne commune est retenue plutôt qu'un effet fragile.
+Seuls l'âge et la valeur du véhicule ont un effet assez fiable sur le coût. Les autres variables agissent uniquement par la fréquence.
 
-![Structure du coût des sinistres](images/S01_cout_sinistres.png)
+## 7. Explicabilité
 
-## 7. Explicabilité : comprendre et justifier chaque prime
+La prime d'un contrat part d'un **contrat de référence à 186 €** (valeurs médianes et catégories les plus fréquentes). Chaque différence avec ce contrat multiplie le prix par un facteur :
 
-### Pourquoi le modèle est explicable
-
-- **Structure multiplicative.** Les modèles à lien logarithmique transforment la prime en un prix de référence multiplié par un facteur par caractéristique :
-
-```math
-\text{Prime pure} = \text{Prix de référence} \times \prod_{j} F_j
-```
-
-- **Un facteur par variable.** Chaque effet se lit séparément. Des interactions pénalisées ont été testées : elles n'apportaient aucun gain, elles ne sont donc pas ajoutées.
-- **Des effets visibles.** Les variables continues sont représentées par des courbes avec leur marge d'incertitude.
-- **Pas de boîte noire.** Le boosting sert de point de comparaison, pas de tarif.
-
-### Comment lire un facteur
-
-| Facteur | Interprétation |
-|:---:|---|
-| × 1,00 | Aucun écart avec la référence |
-| × 1,58 | La caractéristique augmente le montant de 58 % |
-| × 0,92 | La caractéristique le diminue de 8 % |
-
-Trois règles de lecture :
-
-1. Les facteurs **se multiplient**, ils ne s'additionnent pas.
-2. Un effet se lit **à autres caractéristiques égales**. Il décrit une association, pas une cause.
-3. Si l'intervalle de confiance contient 1, l'effet n'est **pas clairement établi**.
-
-### Exemple : deux contrats, un même point de départ
+- × 1,58 signifie **+58 %** ;
+- × 0,92 signifie **−8 %** ;
+- × 1,00 signifie aucun changement.
 
 ![Prévu, observé et décomposition de deux contrats](images/T01_tarif.png)
 
-*À gauche, la charge prévue est comparée à la charge observée par décile. Au centre et à droite, deux primes sont décomposées facteur par facteur.*
+À gauche, le coût observé progresse bien avec le coût prévu. Au centre et à droite, les deux exemples détaillés ci-dessous.
 
-**Contrat à faible risque : de 186 € à 132 €**
+### Exemple A : contrat à faible risque, 132 €
 
-```math
-186 \times 0{,}92 \times 1{,}06 \times 0{,}94 \times 0{,}96 \times 0{,}94 \times 0{,}91 \times 1{,}01 \times 0{,}93 \approx 132
-```
-
-Le carburant essence (× 0,91), l'âge de 39 ans (× 0,92) et l'absence de sinistre l'année précédente (× 0,93) font baisser la prime. L'ancienneté de 20 ans (× 1,06) la relève légèrement.
-
-**Contrat à risque élevé : de 186 € à 255 €**
-
-Le paiement trimestriel (× 1,58) explique l'essentiel de la hausse. La zone rurale (× 0,92) et l'absence de sinistre (× 0,93) la compensent en partie.
-
-### La vérification par les valeurs de Shapley
-
-Quand on décompose un prix pas à pas, le résultat peut dépendre de l'ordre des variables. La valeur de Shapley répartit l'écart en moyennant la contribution de chaque variable sur les ordres possibles :
-
-```math
-\phi_j = \sum_{S \subseteq V \setminus \{j\}} \frac{|S|!\,(|V|-|S|-1)!}{|V|!} \left[ v(S \cup \{j\}) - v(S) \right]
-```
-
-L'écart maximal avec la décomposition présentée est de **0,001** : l'explication ne dépend pas de l'ordre choisi.
-
-### Du modèle au tarif proposé
-
-La décomposition ci-dessus explique la **prime pure du modèle**. Le tarif proposé reste lisible : il part du tarif actuel et le corrige dans le sens du modèle, avec un poids de 40 %. Par exemple, si le modèle est 20 % au-dessus du tarif actuel, la correction avant rééquilibrage et plafonnement est :
-
-```math
-1{,}20^{\,0{,}4} \approx 1{,}076 \quad \text{soit environ } +7{,}6\,\%
-```
-
-### Ce qu'on répond à un client
-
-> « Votre prime dépend de caractéristiques identifiées. Voici celles qui la font monter, celles qui la font baisser, et de combien. »
-
-## 8. Résultats sur 2024
-
-Le tarif proposé combine le tarif actuel et le modèle par moyenne géométrique, puis rééquilibre le niveau global :
-
-```math
-P_{\text{proposé}} \propto P_{\text{actuel}}^{\,0{,}6} \times P_{\text{modèle}}^{\,0{,}4}
-```
-
-| Tarif | Gini de la charge | Lecture |
-|---|:---:|---|
-| Tarif actuel | 0,126 | Référence |
-| Modèle seul | 0,112 | Ne suffit pas à remplacer l'existant |
-| **Tarif actuel corrigé** | **0,149** | **Proposition retenue** |
-| Modèle enrichi de la prime actuelle | 0,151 | Écart non significatif avec la proposition |
-
-![Test final 2024](images/F01_test_final.png)
-
-## 9. Impact client et déploiement
-
-- À la cible, 41 % des contrats augmenteraient de plus de 10 % et 18 % baisseraient d'autant : un **lissage est indispensable**.
-- Avec un plafond de ±10 % par an, 90 % des contrats sont à moins de 2 % de leur cible en trois ans.
-- Les départs de clients sont simulés selon plusieurs sensibilités au prix.
-
-![Impact sur le portefeuille](images/I01_impact.png)
-
-## 10. Capital et réassurance
-
-Dans l'esprit de **Solvabilité II** (article 101 : valeur en risque à 99,5 % sur un an) :
-
-```math
-\text{Capital} = \mathrm{VaR}_{99{,}5\,\%}(S) - \mathbb{E}[S]
-```
-
-Gros sinistres corporels modélisés par une **loi de Pareto généralisée**, perte annuelle simulée par Monte-Carlo et recoupée par transformée de Fourier rapide. Il s'agit d'un capital économique estimé sur ce risque, distinct du SCR réglementaire.
-
-| Hypothèse | Capital |
-|---|:---:|
-| Central | 10,2 M€ |
-| Fréquence +10 % | 10,5 M€ |
-| Coûts +10 % | 11,1 M€ |
-| Queue de distribution plus lourde | 12,9 M€ |
-
-| Réassurance par sinistre au-delà de | Capital | Prime pure cédée |
+| Caractéristique | Facteur | Prix après ce facteur |
 |---|:---:|:---:|
-| 1 000 000 € | 5,3 M€ | 0,6 M€ |
-| 300 000 € | 4,5 M€ | 1,1 M€ |
-| 100 000 € | 4,1 M€ | 1,8 M€ |
+| Contrat de référence | | 186 € |
+| Âge : 39 ans | × 0,92 | 171 € |
+| Ancienneté du permis : 20 ans | × 1,06 | 181 € |
+| Véhicule de 34 764 € | × 0,94 | 171 € |
+| Puissance / poids : 9,2 | × 0,96 | 164 € |
+| Formule TPG (tiers et bris de glace) | × 0,94 | 154 € |
+| Essence | × 0,91 | 140 € |
+| Commune de type C | × 1,01 | 142 € |
+| Aucun sinistre l'année précédente | × 0,93 | **132 €** |
 
-![Queue de distribution, perte simulée et capital](images/K01_capital.png)
+Ce prix vient d'une **accumulation de petits avantages** : aucun facteur ne domine, mais presque tous vont dans le sens de la baisse. La seule hausse notable est l'ancienneté : 20 ans de permis, c'est moins d'expérience que le contrat de référence.
 
-## 11. Gouvernance et conformité
+### Exemple B : contrat à risque élevé, 255 €
 
-- Chaque variable est documentée : justification métier, disponibilité à la tarification, risque de discrimination indirecte, décision.
-- Aucune variable de sexe, conformément à l'arrêt Test-Achats (CJUE, 2011).
-- Audit par segment : 29 segments sur 32 sont cohérents avec les observations au seuil de 95 %.
+| Caractéristique | Facteur | Prix après ce facteur |
+|---|:---:|:---:|
+| Contrat de référence | | 186 € |
+| Âge : 49 ans | × 1,02 | 190 € |
+| Ancienneté du permis : 29 ans | × 0,96 | 182 € |
+| Véhicule de 22 266 € | × 1,04 | 189 € |
+| **Paiement trimestriel** | **× 1,58** | 299 € |
+| Zone rurale | × 0,92 | 275 € |
+| Aucun sinistre l'année précédente | × 0,93 | **255 €** |
 
-## 12. Recommandations avant mise en production
+Ce prix vient d'**un facteur dominant**, le paiement trimestriel. Sans lui, ce contrat serait à environ 162 €, sous la référence.
 
-1. Confirmer auprès de l'assureur la date de calcul du score bonus, pour exclure toute fuite d'information.
-2. Recaler le niveau de prime chaque année : en 2024, la charge observée dépasse la prévision de 10 % pour le modèle seul (surtout par le coût moyen) et de 13 % pour le tarif proposé.
-3. Suivre chaque trimestre le S/P par segment et la stabilité des facteurs.
-4. Arbitrer la réassurance en comparant le capital libéré au coût réel de la cession.
+*Les facteurs et les prix intermédiaires sont arrondis.*
 
-## Compétences mobilisées
+### Ce qui sépare A et B
 
-`Actuariat non-vie` · `GLM` · `Machine learning` · `Validation statistique` · `Valeurs extrêmes` · `Simulation` · `Explicabilité` · `Gouvernance des modèles` · `Python`
+B coûte environ **1,9 fois plus** que A, soit 123 € d'écart.
+
+| Différence principale | Effet sur le rapport B / A |
+|---|:---:|
+| Paiement trimestriel contre annuel | × 1,58 |
+| Âge | × 1,11 |
+| Valeur du véhicule | × 1,11 |
+| Gazole contre essence | × 1,10 |
+| Zone rurale contre urbaine | × 0,92 |
+| Ancienneté du permis | × 0,91 |
+
+Trois enseignements :
+
+1. **L'historique ne les distingue pas** : aucun des deux n'a eu de sinistre l'année précédente.
+2. **Des effets se compensent** : la zone rurale et l'expérience de B réduisent l'écart.
+3. **A est un profil favorable partout, B est pénalisé surtout par un critère.** Deux prix ne se justifient donc pas de la même façon.
+
+**Point de vigilance.** Le paiement fractionné est fortement associé à la sinistralité, sans en être une cause. Il peut refléter la situation financière de l'assuré : son usage doit être validé avec l'assureur.
+
+## 8. Le tarif proposé et son résultat
+
+Le tarif proposé garde 60 % de la logique du tarif actuel et 40 % de celle du modèle. Le tarif actuel contient une information que le modèle seul ne retrouve pas.
+
+| Tarif évalué sur 2024 | Gini |
+|---|:---:|
+| Tarif actuel | 0,126 |
+| Modèle seul | 0,112 |
+| **Tarif actuel corrigé** | **0,149** |
+
+- Le **Gini** mesure la capacité à classer les contrats du moins risqué au plus risqué : plus il est élevé, mieux c'est.
+- La **déviance** mesure l'écart entre prévisions et réalité : plus elle est basse, mieux c'est. Le tarif corrigé la réduit de 0,84 % à 1,72 % par rapport au tarif actuel (intervalle de confiance à 95 %).
+
+## 9. L'application aux clients
+
+Passer directement au nouveau tarif augmenterait 41 % des contrats de plus de 10 %. La variation est donc limitée à **±10 % par an** : en trois ans, 90 % des contrats sont proches de leur prix cible.
+
+## 10. Le capital
+
+Les primes couvrent une année moyenne. Le capital sert à absorber une mauvaise année, celle qui n'arrive qu'une fois sur 200, suivant le seuil de **Solvabilité II**. Il est estimé à **10,2 M€** sur ce risque. Une réassurance des sinistres au-delà de 100 000 € le ramènerait à 4,1 M€, en échange d'une partie de la prime.
+
+## 11. Recommandations avant mise en production
+
+1. Vérifier à quelle date le score bonus est calculé.
+2. Revoir le niveau des primes chaque année : en 2024, le coût observé a dépassé la prévision.
+3. Suivre les sinistres et les primes par segment chaque trimestre.
 
 ## Reproduire
 
