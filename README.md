@@ -27,6 +27,28 @@ La prime pure est le coût attendu d'un contrat. Elle se décompose en deux ques
 
 Les séparer permet de comprendre **pourquoi** un profil coûte plus cher : il a plus d'accidents, ou des accidents plus coûteux.
 
+### Les deux formules qui modélisent le projet
+
+**Fréquence** : le nombre de sinistres du contrat $i$ suit une loi de Poisson, proportionnelle à sa durée d'exposition $e_i$.
+
+```math
+N_i \sim \text{Poisson}(\lambda_i\, e_i), \qquad \lambda_i = \exp\Big(\beta_0 + \sum_j f_j(x_{ij})\Big)
+```
+
+- $\lambda_i$ : fréquence annuelle de l'assuré ;
+- $x_{ij}$ : sa caractéristique $j$ (âge, zone, etc.) ;
+- $f_j$ : l'effet de cette caractéristique, une courbe pour une variable continue, un coefficient pour une catégorie.
+
+L'exponentielle garantit une fréquence positive et transforme la somme en **produit de facteurs**.
+
+**Coût moyen** : un sinistre est corporel avec une probabilité $p_i$.
+
+```math
+C_i = (1 - p_i)\, C_{\text{mat}} + p_i\, C_{\text{corp}}
+```
+
+La prime pure est alors $\lambda_i \times C_i$. La charge corporelle est plafonnée à 100 000 € par sinistre, puis l'excédent est réparti sur tous.
+
 ## 3. Les choix et leurs raisons
 
 | Choix | Raison |
@@ -129,28 +151,98 @@ Trois enseignements :
 
 **Point de vigilance.** Le paiement fractionné est fortement associé à la sinistralité, sans en être une cause. Il peut refléter la situation financière de l'assuré : son usage doit être validé avec l'assureur.
 
-## 8. Le tarif proposé et son résultat
+## 8. Le tarif proposé
 
-Le tarif proposé garde 60 % de la logique du tarif actuel et 40 % de celle du modèle. Le tarif actuel contient une information que le modèle seul ne retrouve pas.
+Le tarif proposé combine le tarif actuel et le modèle, à 60 % et 40 % en moyenne géométrique, puis rééquilibre le niveau global :
 
-| Tarif évalué sur 2024 | Gini |
-|---|:---:|
-| Tarif actuel | 0,126 |
-| Modèle seul | 0,112 |
-| **Tarif actuel corrigé** | **0,149** |
+```math
+P_{\text{proposé}} \propto P_{\text{actuel}}^{\,0{,}6} \times P_{\text{modèle}}^{\,0{,}4}
+```
 
-- Le **Gini** mesure la capacité à classer les contrats du moins risqué au plus risqué : plus il est élevé, mieux c'est.
-- La **déviance** mesure l'écart entre prévisions et réalité : plus elle est basse, mieux c'est. Le tarif corrigé la réduit de 0,84 % à 1,72 % par rapport au tarif actuel (intervalle de confiance à 95 %).
+Le tarif actuel contient une information que le modèle seul ne retrouve pas. Le corriger est donc plus efficace que le remplacer.
 
-## 9. L'application aux clients
+## 9. Les métriques d'évaluation
+
+Un bon tarif doit **classer** les risques, être **précis** et viser le **bon niveau**. Une seule métrique ne suffit pas.
+
+| Métrique | La question posée | Bon sens de variation |
+|---|---|---|
+| **Déviance de Poisson ou de charge** | Les prévisions sont-elles proches de la réalité ? | Plus basse |
+| **D²** | Quelle part de la déviance d'un prix unique le modèle explique-t-il ? | Plus haut |
+| **Gini** | Les contrats sont-ils bien classés par niveau de risque ? | Plus haut |
+| **Observé / prévu** | Le niveau global est-il juste ? | Proche de 1 |
+| **Intervalle de confiance** | Le gain pourrait-il venir du hasard ? | Il ne doit pas contenir 0 |
+
+La déviance de Poisson compare, contrat par contrat, le nombre de sinistres observé $y_i$ au nombre prévu $\mu_i$ :
+
+```math
+D = \frac{2}{\sum_i e_i}\sum_i \Big[ y_i \ln\frac{y_i}{\mu_i} - (y_i - \mu_i) \Big]
+```
+
+Elle vaut 0 pour une prévision parfaite. Elle convient aux comptages, contrairement à l'erreur quadratique, pensée pour des écarts symétriques.
+
+Le **Gini** se lit sur la courbe de Lorenz : on range les contrats du moins risqué au plus risqué selon le modèle, puis on regarde comment les sinistres s'accumulent. Un classement au hasard donne 0.
+
+> **Pourquoi les valeurs semblent faibles ?** Un accident reste en grande partie aléatoire. À l'échelle d'un contrat, même un bon tarif ne peut pas prédire qui aura un sinistre. On juge donc les **écarts entre modèles**, sur les mêmes données.
+
+## 10. La qualité est-elle confirmée ?
+
+### La fréquence, en validation croisée sur 2022-2023
+
+| Modèle | Déviance | Gini | Observé / prévu |
+|---|:---:|:---:|:---:|
+| Fréquence moyenne pour tous | 0,7446 | 0,023 | 1,00 |
+| GLM de base | 0,7348 | 0,133 | 1,00 |
+| **GLM retenu** | **0,7337** | **0,138** | **1,00** |
+| Boosting | 0,7346 | 0,133 | 1,00 |
+
+Le GLM retenu fait mieux que la moyenne, que le GLM de base et que le boosting. Face au boosting, l'intervalle de confiance de l'écart de déviance est entièrement du côté du GLM.
+
+![Déviance, calibration et courbe de Lorenz](images/M01_comparaison.png)
+
+**Lecture.** À gauche, la déviance la plus basse est la meilleure. Au centre, les points proches de la diagonale montrent que les fréquences prévues correspondent aux fréquences observées. À droite, plus la courbe s'éloigne de la diagonale, mieux le modèle classe.
+
+### Le test final sur 2024, jamais utilisé auparavant
+
+| Tarif | Gini charge | Gini sinistres | Observé / prévu | Déviance |
+|---|:---:|:---:|:---:|:---:|
+| Prix unique | 0,000 | 0,000 | 1,04 | 87,56 |
+| Tarif actuel | 0,126 | 0,089 | 1,15 | 87,76 |
+| Modèle seul | 0,112 | 0,127 | 1,10 | 87,02 |
+| **Tarif actuel corrigé** | **0,149** | **0,123** | **1,13** | **86,64** |
+
+![Test final 2024](images/F01_test_final.png)
+
+**Ce que ces résultats confirment :**
+
+- **Le classement s'améliore** : le tarif corrigé a un meilleur Gini que le tarif actuel, sur la charge comme sur les sinistres.
+- **La précision s'améliore** : la déviance baisse de 1,3 %, avec un intervalle à 95 % de 0,84 % à 1,72 %. Il ne contient pas 0.
+- **La fréquence est bien prévue** : le modèle a un rapport observé / prévu de 1,03 sur le nombre de sinistres.
+
+**Ce qui reste à ajuster :** le niveau en euros. La charge observée dépasse la prévision de 13 % pour le tarif corrigé. Le classement des assurés reste utile, mais le niveau des primes doit être recalé chaque année.
+
+### L'intervalle de confiance en pratique
+
+La méthode du **bootstrap** consiste à tirer de nombreuses fois les assurés au hasard, avec remise, puis à recalculer le gain à chaque tirage. On obtient la plage dans laquelle le gain varie. Si elle reste entièrement positive, le gain ne s'explique pas par le seul hasard de l'échantillon.
+
+### Les contrôles de fiabilité
+
+| Test | Principe | Résultat |
+|---|---|---|
+| Calibration par segment | Comparer prévu et observé par âge, zone, formule, etc. | 29 segments sur 32 cohérents |
+| Stabilité dans le temps | Réapprendre les effets en 2022 puis en 2023 | 12 des 14 effets forts gardent leur sens |
+| Données simulées | Créer des sinistres avec une règle connue, puis vérifier que la méthode la retrouve | Corrélation de 0,984 |
+| Variable de bruit | Ajouter une variable aléatoire, qui ne doit rien apporter | Gain quasi nul |
+
+## 11. L'application aux clients
 
 Passer directement au nouveau tarif augmenterait 41 % des contrats de plus de 10 %. La variation est donc limitée à **±10 % par an** : en trois ans, 90 % des contrats sont proches de leur prix cible.
 
-## 10. Le capital
+## 12. Le capital
 
 Les primes couvrent une année moyenne. Le capital sert à absorber une mauvaise année, celle qui n'arrive qu'une fois sur 200, suivant le seuil de **Solvabilité II**. Il est estimé à **10,2 M€** sur ce risque. Une réassurance des sinistres au-delà de 100 000 € le ramènerait à 4,1 M€, en échange d'une partie de la prime.
 
-## 11. Recommandations avant mise en production
+## 13. Recommandations avant mise en production
 
 1. Vérifier à quelle date le score bonus est calculé.
 2. Revoir le niveau des primes chaque année : en 2024, le coût observé a dépassé la prévision.
