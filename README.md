@@ -159,7 +159,7 @@ Gros sinistres corporels modélisés par une **loi de Pareto généralisée**, p
 ## 12. Recommandations avant mise en production
 
 1. Confirmer auprès de l'assureur la date de calcul du score bonus, pour exclure toute fuite d'information.
-2. Recaler le niveau de prime chaque année : en 2024, la charge observée dépasse de 10 % celle prévue par le modèle, surtout par le coût moyen.
+2. Recaler le niveau de prime chaque année : en 2024, la charge observée dépasse la prévision de 10 % pour le modèle seul (surtout par le coût moyen) et de 13 % pour le tarif proposé.
 3. Suivre chaque trimestre le S/P par segment et la stabilité des facteurs.
 4. Arbitrer la réassurance en comparant le capital libéré au coût réel de la cession.
 
