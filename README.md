@@ -243,12 +243,6 @@ Passer directement au nouveau tarif augmenterait 41 % des contrats de plus de 10
 
 Les primes couvrent une année moyenne. Le capital sert à absorber une mauvaise année, celle qui n'arrive qu'une fois sur 200, suivant le seuil de **Solvabilité II**. Il est estimé à **10,2 M€** sur ce risque. Une réassurance des sinistres au-delà de 100 000 € le ramènerait à 4,1 M€, en échange d'une partie de la prime.
 
-## 13. Recommandations avant mise en production
-
-1. Vérifier à quelle date le score bonus est calculé.
-2. Revoir le niveau des primes chaque année : en 2024, le coût observé a dépassé la prévision.
-3. Suivre les sinistres et les primes par segment chaque trimestre.
-
 ## Reproduire
 
 Exécuter le notebook sur Kaggle, cellules dans l'ordre (environ 20 minutes).
