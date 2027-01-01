@@ -168,7 +168,6 @@ Un bon tarif doit **classer** les risques, être **précis** et viser le **bon n
 | Métrique | La question posée | Bon sens de variation |
 |---|---|---|
 | **Déviance de Poisson ou de charge** | Les prévisions sont-elles proches de la réalité ? | Plus basse |
-| **D²** | Quelle part de la déviance d'un prix unique le modèle explique-t-il ? | Plus haut |
 | **Gini** | Les contrats sont-ils bien classés par niveau de risque ? | Plus haut |
 | **Observé / prévu** | Le niveau global est-il juste ? | Proche de 1 |
 | **Intervalle de confiance** | Le gain pourrait-il venir du hasard ? | Il ne doit pas contenir 0 |
@@ -203,6 +202,8 @@ Le GLM retenu fait mieux que la moyenne, que le GLM de base et que le boosting. 
 **Lecture.** À gauche, la déviance la plus basse est la meilleure. Au centre, les points proches de la diagonale montrent que les fréquences prévues correspondent aux fréquences observées. À droite, plus la courbe s'éloigne de la diagonale, mieux le modèle classe.
 
 ### Le test final sur 2024, jamais utilisé auparavant
+
+Ici, la déviance porte sur la charge en euros (famille de Tweedie). Ses valeurs ne se comparent donc pas à celles de la fréquence.
 
 | Tarif | Gini charge | Gini sinistres | Observé / prévu | Déviance |
 |---|:---:|:---:|:---:|:---:|
